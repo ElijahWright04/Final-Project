@@ -5,10 +5,11 @@ import PlantList from './components/PlantList';
 import PlantApiData from './components/PlantApiData';
 import AdminDashboard from './components/AdminDashboard';
 import AuthPlantManager from './components/AuthPlantManager';
+import AdvancedPlantCatalog from './components/AdvancedPlantCatalog';
 import { nativePlants } from './plantsData';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('public'); // 'public', 'auth', or 'admin'
+  const [currentView, setCurrentView] = useState('explorer'); // 'explorer', 'public', 'auth', or 'admin'
 
   return (
     <div>
@@ -16,7 +17,13 @@ export default function App() {
       <Navigation />
 
       {/* View Switcher */}
-      <div style={{ padding: '12px 20px', background: '#f1f3f5', display: 'flex', justifyContent: 'flex-end', gap: '10px', borderBottom: '1px solid #ddd' }}>
+      <div style={{ padding: '12px 20px', background: '#f1f3f5', display: 'flex', justifyContent: 'flex-end', gap: '10px', borderBottom: '1px solid #ddd', flexWrap: 'wrap' }}>
+        <button
+          onClick={() => setCurrentView('explorer')}
+          style={{ padding: '6px 12px', background: currentView === 'explorer' ? '#6f42c1' : '#e0e0e0', color: currentView === 'explorer' ? 'white' : 'black', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+        >
+          Advanced Explorer
+        </button>
         <button
           onClick={() => setCurrentView('public')}
           style={{ padding: '6px 12px', background: currentView === 'public' ? '#28a745' : '#e0e0e0', color: currentView === 'public' ? 'white' : 'black', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
@@ -37,7 +44,8 @@ export default function App() {
         </button>
       </div>
 
-      {/* Conditionally render based on selected view */}
+      {currentView === 'explorer' && <AdvancedPlantCatalog />}
+
       {currentView === 'public' && (
         <>
           <PlantApiData />
@@ -45,13 +53,9 @@ export default function App() {
         </>
       )}
 
-      {currentView === 'auth' && (
-        <AuthPlantManager />
-      )}
+      {currentView === 'auth' && <AuthPlantManager />}
 
-      {currentView === 'admin' && (
-        <AdminDashboard />
-      )}
+      {currentView === 'admin' && <AdminDashboard />}
     </div>
   );
 }
