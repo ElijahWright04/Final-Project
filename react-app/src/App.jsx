@@ -6,10 +6,11 @@ import PlantApiData from './components/PlantApiData';
 import AdminDashboard from './components/AdminDashboard';
 import AuthPlantManager from './components/AuthPlantManager';
 import AdvancedPlantCatalog from './components/AdvancedPlantCatalog';
+import GardenAndNotesFeature from './components/GardenAndNotesFeature';
 import { nativePlants } from './plantsData';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('explorer'); // 'explorer', 'public', 'auth', or 'admin'
+  const [currentView, setCurrentView] = useState('garden'); // 'garden', 'explorer', 'public', 'auth', or 'admin'
 
   return (
     <div>
@@ -18,6 +19,12 @@ export default function App() {
 
       {/* View Switcher */}
       <div style={{ padding: '12px 20px', background: '#f1f3f5', display: 'flex', justifyContent: 'flex-end', gap: '10px', borderBottom: '1px solid #ddd', flexWrap: 'wrap' }}>
+        <button
+          onClick={() => setCurrentView('garden')}
+          style={{ padding: '6px 12px', background: currentView === 'garden' ? '#198754' : '#e0e0e0', color: currentView === 'garden' ? 'white' : 'black', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+        >
+          Garden & Notes
+        </button>
         <button
           onClick={() => setCurrentView('explorer')}
           style={{ padding: '6px 12px', background: currentView === 'explorer' ? '#6f42c1' : '#e0e0e0', color: currentView === 'explorer' ? 'white' : 'black', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
@@ -44,17 +51,15 @@ export default function App() {
         </button>
       </div>
 
+      {currentView === 'garden' && <GardenAndNotesFeature />}
       {currentView === 'explorer' && <AdvancedPlantCatalog />}
-
       {currentView === 'public' && (
         <>
           <PlantApiData />
           <PlantList plants={nativePlants} />
         </>
       )}
-
       {currentView === 'auth' && <AuthPlantManager />}
-
       {currentView === 'admin' && <AdminDashboard />}
     </div>
   );
