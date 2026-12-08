@@ -1,188 +1,314 @@
 import React, { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../apiConfig';
 
-const API_URL = `${API_BASE_URL}/plants`;
-const LOGIN_URL = `${API_BASE_URL}/api/login`;
+const PLANTS_URL = `${API_BASE_URL}/plants`;
+const LOGIN_URL = `${API_BASE_URL}/api/auth/login`;
+
+const EMPTY_FORM = {
+  name: '',
+  scientificName: '',
+  sunlight: '',
+  soil: '',
+  heightInches: '',
+  bloomSeason: ''
+};
 
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [token, setToken] = useState('');
+  const [currentUser, setCurrentUser] = useState(null);
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [plants, setPlants] = useState([]);
-  const [formData, setFormData] = useState({ name: '', scientificName: '', sunlight: '', soil: '', heightInches: '', bloomSeason: '' });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [formError, setFormError] = useState('');
+
+  async function fetchPlants() {
+    try {
+      const res = await fetch(PLANTS_URL);
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error || 'Failed to load plants.');
+        return;
+      }
+      setPlants(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error fetching plants:', err);
+      setFormError('Unable to reach the plants API.');
+    }
+  }
 
   useEffect(() => {
     fetchPlants();
   }, []);
 
-  const fetchPlants = async () => {
-    try {
-      const res = await fetch(API_URL);
-      const data = await res.json();
-      setPlants(data);
-    } catch (err) {
-      console.error('Error fetching plants:', err);
-    }
-  };
+  function handleCredentialChange(e) {
+    const { name, value } = e.target;
+    setCredentials((prev) => ({ ...prev, [name]: value }));
+  }
 
-  // Handle Admin Login
-  const handleLogin = async (e) => {
+  async function handleLogin(e) {
     e.preventDefault();
     setLoginError('');
+    setIsLoggingIn(true);
+
     try {
       const res = await fetch(LOGIN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(credentials)
+        body: JSON.stringify({
+          username: credentials.username.trim(),
+          password: credentials.password
+        })
       });
-      const data = await res.json();
-      if (data.success) {
-        setIsAuthenticated(true);
-        setToken(data.token);
-      } else {
-        setLoginError(data.message || 'Login failed');
-      }
-    } catch (err) {
-      setLoginError('Server connection error during login');
-    }
-  };
 
-  // Handle Create / Edit (Protected)
-  const handleSubmit = async (e) => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoginError(data.error || `Login failed (status ${res.status}).`);
+        setIsLoggingIn(false);
+        return;
+      }
+
+      setToken(data.token || '');
+      setCurrentUser(data.user || { username: credentials.username.trim() });
+      setIsAuthenticated(true);
+      setCredentials({ username: '', password: '' });
+    } catch (err) {
+      console.error('Login fetch error:', err);
+      setLoginError(`Server connection error during login (${LOGIN_URL}).`);
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }
+
+  function handleLogout() {
+    setIsAuthenticated(false);
+    setToken('');
+    setCurrentUser(null);
+    setEditingId(null);
+    setFormData(EMPTY_FORM);
+    setStatusMessage('');
+    setFormError('');
+  }
+
+  function handleFormChange(e) {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function startEdit(plant) {
+    setEditingId(plant._id);
+    setFormError('');
+    setStatusMessage('');
+    setFormData({
+      name: plant.name || '',
+      scientificName: plant.scientificName || '',
+      sunlight: plant.sunlight || '',
+      soil: plant.soil || '',
+      heightInches: plant.heightInches ?? '',
+      bloomSeason: plant.bloomSeason || ''
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setFormData(EMPTY_FORM);
+    setFormError('');
+  }
+
+  async function handlePlantSubmit(e) {
     e.preventDefault();
+    setFormError('');
+    setStatusMessage('');
+
+    const url = editingId ? `${PLANTS_URL}/${editingId}` : PLANTS_URL;
     const method = editingId ? 'PUT' : 'POST';
-    const url = editingId ? `${API_URL}/${editingId}` : API_URL;
 
     try {
       const res = await fetch(url, {
         method,
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: JSON.stringify(formData)
       });
 
-      if (res.ok) {
-        setFormData({ name: '', scientificName: '', sunlight: '', soil: '', heightInches: '', bloomSeason: '' });
-        setEditingId(null);
-        fetchPlants();
-      } else {
-        alert('Action unauthorized or failed.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(data.error || data.message || 'Could not save plant.');
+        return;
       }
+
+      setStatusMessage(editingId ? 'Plant updated.' : 'Plant added.');
+      setFormData(EMPTY_FORM);
+      setEditingId(null);
+      await fetchPlants();
     } catch (err) {
-      console.error('Error saving record:', err);
+      console.error('Error saving plant:', err);
+      setFormError('Server connection error while saving plant.');
     }
-  };
+  }
 
-  const handleEdit = (plant) => {
-    setEditingId(plant._id);
-    setFormData({
-      name: plant.name,
-      scientificName: plant.scientificName,
-      sunlight: plant.sunlight || '',
-      soil: plant.soil || '',
-      heightInches: plant.heightInches || '',
-      bloomSeason: plant.bloomSeason || ''
-    });
-  };
+  async function handleDelete(id) {
+    setFormError('');
+    setStatusMessage('');
 
-  // Handle Delete (Protected)
-  const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this plant record?")) return;
     try {
-      const res = await fetch(`${API_URL}/${id}`, {
+      const res = await fetch(`${PLANTS_URL}/${id}`, {
         method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
       });
-      if (res.ok) {
-        fetchPlants();
-      } else {
-        alert('Unauthorized deletion attempt.');
-      }
-    } catch (err) {
-      console.error('Error deleting record:', err);
-    }
-  };
 
-  // If NOT authenticated, show Admin Login Screen
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(data.error || data.message || 'Could not delete plant.');
+        return;
+      }
+
+      if (editingId === id) {
+        cancelEdit();
+      }
+      setStatusMessage('Plant deleted.');
+      await fetchPlants();
+    } catch (err) {
+      console.error('Error deleting plant:', err);
+      setFormError('Server connection error while deleting plant.');
+    }
+  }
+
   if (!isAuthenticated) {
     return (
-      <div style={{ maxWidth: '400px', margin: '4rem auto', padding: '2rem', border: '1px solid #ccc', borderRadius: '8px', fontFamily: 'sans-serif' }}>
+      <div style={{ maxWidth: '420px', margin: '24px auto', padding: '20px', border: '1px solid #ccc', borderRadius: '8px' }}>
         <h2>Admin Portal Login</h2>
-        <p><small>Use username: <code>admin</code> and password: <code>securepassword123</code></small></p>
-        {loginError && <p style={{ color: 'red' }}>{loginError}</p>}
-        <form onSubmit={handleLogin} style={{ display: 'grid', gap: '12px' }}>
-          <input 
-            type="text" 
-            placeholder="Username" 
-            value={credentials.username} 
-            onChange={(e) => setCredentials({ ...credentials, username: e.target.value })} 
-            required 
-            style={{ padding: '8px' }}
+        <p style={{ fontSize: '0.9rem' }}>
+          Demo credentials: <strong>gardener</strong> / <strong>PlantPass123!</strong>
+        </p>
+        {loginError && (
+          <p style={{ color: '#c62828', fontWeight: 'bold' }}>{loginError}</p>
+        )}
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <input
+            type="text"
+            name="username"
+            placeholder="Username"
+            value={credentials.username}
+            onChange={handleCredentialChange}
+            required
           />
-          <input 
-            type="password" 
-            placeholder="Password" 
-            value={credentials.password} 
-            onChange={(e) => setCredentials({ ...credentials, password: e.target.value })} 
-            required 
-            style={{ padding: '8px' }}
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            value={credentials.password}
+            onChange={handleCredentialChange}
+            required
           />
-          <button type="submit" style={{ padding: '10px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-            Log In
+          <button type="submit" disabled={isLoggingIn}>
+            {isLoggingIn ? 'Logging In...' : 'Log In'}
           </button>
         </form>
       </div>
     );
   }
 
-  // If authenticated, show Administrative Dashboard
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#343a40', color: 'white', padding: '15px', borderRadius: '6px' }}>
-        <h2>🔒 Plant App - Administrative Dashboard</h2>
-        <button onClick={() => setIsAuthenticated(false)} style={{ background: '#dc3545', color: 'white', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer' }}>
-          Log Out
-        </button>
+    <div style={{ marginTop: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <h2>Admin Portal {currentUser?.username ? `(${currentUser.username})` : ''}</h2>
+        <button type="button" onClick={handleLogout}>Log Out</button>
       </div>
 
-      {/* Add / Edit Form */}
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '10px', background: '#f9f9f9', padding: '20px', borderRadius: '8px', marginTop: '20px', border: '1px solid #ddd' }}>
-        <h3>{editingId ? 'Edit Plant Record (Admin)' : 'Add New Plant Record (Admin)'}</h3>
-        <input type="text" placeholder="Plant Name *" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
-        <input type="text" placeholder="Scientific Name *" value={formData.scientificName} onChange={(e) => setFormData({ ...formData, scientificName: e.target.value })} required />
-        <input type="text" placeholder="Sunlight" value={formData.sunlight} onChange={(e) => setFormData({ ...formData, sunlight: e.target.value })} />
-        <input type="text" placeholder="Soil Type" value={formData.soil} onChange={(e) => setFormData({ ...formData, soil: e.target.value })} />
-        <input type="number" placeholder="Height in Inches" value={formData.heightInches} onChange={(e) => setFormData({ ...formData, heightInches: e.target.value })} />
-        <input type="text" placeholder="Bloom Season" value={formData.bloomSeason} onChange={(e) => setFormData({ ...formData, bloomSeason: e.target.value })} />
-        
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button type="submit" style={{ background: '#28a745', color: 'white', padding: '10px 15px', border: 'none', cursor: 'pointer', borderRadius: '4px' }}>
-            {editingId ? 'Update Plant' : 'Add Plant'}
-          </button>
+      {statusMessage && <p style={{ color: '#2e7d32', fontWeight: 'bold' }}>{statusMessage}</p>}
+      {formError && <p style={{ color: '#c62828', fontWeight: 'bold' }}>{formError}</p>}
+
+      <form onSubmit={handlePlantSubmit} style={{ display: 'grid', gap: '10px', marginBottom: '24px', maxWidth: '500px' }}>
+        <h3>{editingId ? 'Edit Plant' : 'Add New Plant'}</h3>
+        <input
+          type="text"
+          name="name"
+          placeholder="Common Name"
+          value={formData.name}
+          onChange={handleFormChange}
+          required
+        />
+        <input
+          type="text"
+          name="scientificName"
+          placeholder="Scientific Name"
+          value={formData.scientificName}
+          onChange={handleFormChange}
+          required
+        />
+        <input
+          type="text"
+          name="sunlight"
+          placeholder="Sunlight (e.g., Full Sun)"
+          value={formData.sunlight}
+          onChange={handleFormChange}
+        />
+        <input
+          type="text"
+          name="soil"
+          placeholder="Soil (e.g., Loam)"
+          value={formData.soil}
+          onChange={handleFormChange}
+        />
+        <input
+          type="number"
+          name="heightInches"
+          placeholder="Height (inches)"
+          value={formData.heightInches}
+          onChange={handleFormChange}
+        />
+        <input
+          type="text"
+          name="bloomSeason"
+          placeholder="Bloom Season (e.g., Summer)"
+          value={formData.bloomSeason}
+          onChange={handleFormChange}
+        />
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button type="submit">{editingId ? 'Update Plant' : 'Add Plant'}</button>
           {editingId && (
-            <button type="button" onClick={() => { setEditingId(null); setFormData({ name: '', scientificName: '', sunlight: '', soil: '', heightInches: '', bloomSeason: '' }); }} style={{ background: '#6c757d', color: 'white', padding: '10px 15px', border: 'none', cursor: 'pointer', borderRadius: '4px' }}>
-              Cancel
-            </button>
+            <button type="button" onClick={cancelEdit}>Cancel</button>
           )}
         </div>
       </form>
 
-      {/* View Records List with Admin Actions */}
-      <h3>Managed Plant Catalog ({plants.length})</h3>
-      <div style={{ display: 'grid', gap: '15px' }}>
-        {plants.map((plant) => (
-          <div key={plant._id} style={{ border: '1px solid #ccc', padding: '15px', borderRadius: '6px', background: '#fff' }}>
-            <h4>{plant.name} <small style={{ color: '#666' }}>({plant.scientificName})</small></h4>
-            <p>Sunlight: {plant.sunlight} | Soil: {plant.soil} | Height: {plant.heightInches} in | Bloom: {plant.bloomSeason}</p>
-            <button onClick={() => handleEdit(plant)} style={{ marginRight: '10px', padding: '6px 12px', background: '#ffc107', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Edit</button>
-            <button onClick={() => handleDelete(plant._id)} style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Delete</button>
-          </div>
-        ))}
+      <div>
+        <h3>Manage Plants ({plants.length})</h3>
+        <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {plants.map((plant) => (
+            <li
+              key={plant._id}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '10px',
+                border: '1px solid #ddd',
+                borderRadius: '6px'
+              }}
+            >
+              <span>
+                <strong>{plant.name}</strong> (<em>{plant.scientificName}</em>)
+                {plant.sunlight ? ` — ${plant.sunlight}` : ''}
+                {plant.heightInches ? `, ${plant.heightInches} in` : ''}
+              </span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" onClick={() => startEdit(plant)}>Edit</button>
+                <button type="button" onClick={() => handleDelete(plant._id)}>Delete</button>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
