@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../apiConfig';
 
-const BASE_URL = 'http://localhost:5000';
-const PLANTS_URL = `${BASE_URL}/plants`;
+const PLANTS_URL = `${API_BASE_URL}/plants`;
 
 export default function AuthPlantManager() {
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'

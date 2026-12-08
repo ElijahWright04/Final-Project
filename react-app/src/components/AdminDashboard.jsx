@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../apiConfig';
 
-const API_URL = 'http://localhost:5000/plants';
-const LOGIN_URL = 'http://localhost:5000/api/login';
+const API_URL = `${API_BASE_URL}/plants`;
+const LOGIN_URL = `${API_BASE_URL}/api/login`;
 
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);

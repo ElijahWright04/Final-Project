@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../apiConfig';
 
 export default function PlantApiData() {
     const [plants, setPlants] = useState([]);
@@ -6,7 +7,7 @@ export default function PlantApiData() {
     const [formData, setFormData] = useState({ name: '', scientificName: '', sunlight: '', soil: '', heightInches: '', bloomSeason: '' });
     const [editingId, setEditingId] = useState(null);
 
-    const API_URL = 'http://localhost:5000/plants';
+    const API_URL = `${API_BASE_URL}/plants`;
 
     useEffect(() => {
         fetchPlants();

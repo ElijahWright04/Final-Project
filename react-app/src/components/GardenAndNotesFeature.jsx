@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { API_BASE_URL } from '../apiConfig';
 
-const PLANTS_URL = 'http://localhost:5000/plants';
+const PLANTS_URL = `${API_BASE_URL}/plants`;
 
 export default function GardenAndNotesFeature() {
   const [plants, setPlants] = useState([]);
