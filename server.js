@@ -234,8 +234,8 @@ async function startServer() {
       res.json({ message: 'Logged out successfully.' });
     });
 
-    // Plant routes
-    app.get('/plants', async (req, res) => {
+    // Plant routes (supporting both /plants and /api/plants)
+    app.get(['/plants', '/api/plants'], async (req, res) => {
       try {
         const plants = await Plant.find({});
         res.json(plants);
@@ -244,7 +244,7 @@ async function startServer() {
       }
     });
 
-    app.post('/plants', requireAuth, async (req, res) => {
+    app.post(['/plants', '/api/plants'], requireAuth, async (req, res) => {
       const validationErrors = validatePlantInput(req.body);
       if (validationErrors.length > 0) {
         return res.status(400).json({ error: validationErrors.join(' ') });
@@ -268,7 +268,7 @@ async function startServer() {
       }
     });
 
-    app.put('/plants/:id', requireAuth, async (req, res) => {
+    app.put(['/plants/:id', '/api/plants/:id'], requireAuth, async (req, res) => {
       const validationErrors = validatePlantInput(req.body);
       if (validationErrors.length > 0) {
         return res.status(400).json({ error: validationErrors.join(' ') });
@@ -295,7 +295,7 @@ async function startServer() {
       }
     });
 
-    app.delete('/plants/:id', requireAuth, async (req, res) => {
+    app.delete(['/plants/:id', '/api/plants/:id'], requireAuth, async (req, res) => {
       try {
         const deletedPlant = await Plant.findByIdAndDelete(req.params.id);
         if (!deletedPlant) return res.status(404).json({ message: 'Plant not found' });
@@ -305,8 +305,8 @@ async function startServer() {
       }
     });
 
-    // Feature 1 routes: Care / Field Notes per plant
-    app.get('/plants/:id/notes', async (req, res) => {
+    // Care / Field Notes routes per plant
+    app.get(['/plants/:id/notes', '/api/plants/:id/notes'], async (req, res) => {
       try {
         const plant = await Plant.findById(req.params.id);
         if (!plant) return res.status(404).json({ error: 'Plant not found' });
@@ -316,7 +316,7 @@ async function startServer() {
       }
     });
 
-    app.post('/plants/:id/notes', async (req, res) => {
+    app.post(['/plants/:id/notes', '/api/plants/:id/notes'], async (req, res) => {
       try {
         const { author, text } = req.body;
         if (!text || typeof text !== 'string' || text.trim().length < 2) {
